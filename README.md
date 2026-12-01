@@ -8,6 +8,7 @@
 
 [![ci](https://img.shields.io/github/actions/workflow/status/raxwqx/argent/ci.yml?branch=master&style=flat-square&label=ci&labelColor=0d1117&color=8b949e)](https://github.com/raxwqx/argent/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/raxwqx/argent?style=flat-square&labelColor=0d1117&color=8b949e)](https://github.com/raxwqx/argent/releases)
+[![ARC](https://img.shields.io/badge/ARC-A--01%20%C2%B7%20ATLAS-8b949e?style=flat-square&labelColor=0d1117)](ARGENT_RELEASE_STANDARD.md)
 [![license](https://img.shields.io/badge/license-MIT-8b949e?style=flat-square&labelColor=0d1117)](LICENSE)
 [![discussions](https://img.shields.io/badge/discussions-Q%26A-8b949e?style=flat-square&labelColor=0d1117)](https://github.com/raxwqx/argent/discussions)
 
@@ -85,6 +86,26 @@ Prefer a tarball? `pip install <path-to>/argent_symex-0.1.0.tar.gz`, or take
 
 Everything below assumes the `argent` entry point is on `PATH`. Inside a
 checkout without installing, `python -m argent ...` does the same thing.
+
+---
+
+## Releases
+
+Every release carries two numbers: SemVer for compatibility, ARC for the
+development stage. The first one is **ARGENT A-01 | ATLAS**.
+
+| ARC | SemVer | Name | Stage |
+| --- | --- | --- | --- |
+| A-01 | 0.1.0 | ATLAS | Foundation |
+
+A-01 is the initial core: assembler, interpreter, DFS explorer, z3 bridge,
+concrete replay, the 58-program corpus and 84 tests.
+
+- [Release notes](https://github.com/raxwqx/argent/releases/tag/v0.1.0)
+- [ARC-1.0 standard](ARGENT_RELEASE_STANDARD.md)
+
+Release titles read `ARGENT A-01 | ATLAS`; tags and wheels stay SemVer
+(`v0.1.0`, `argent_symex-0.1.0`).
 
 ---
 
@@ -263,6 +284,7 @@ tools/          asset generator (GIF, MP4, animated SVG) from real CLI output
 assets/         banner, animated pipeline, terminal recording
 docs/           design notes
 bench/run.py    benchmark entry point
+ARGENT_RELEASE_STANDARD.md  release families and identifiers (ARC-1.0)
 ```
 
 ---

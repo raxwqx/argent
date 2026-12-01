@@ -8,6 +8,7 @@
 
 [![ci](https://img.shields.io/github/actions/workflow/status/raxwqx/argent/ci.yml?branch=master&style=flat-square&label=ci&labelColor=0d1117&color=8b949e)](https://github.com/raxwqx/argent/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/raxwqx/argent?style=flat-square&labelColor=0d1117&color=8b949e)](https://github.com/raxwqx/argent/releases)
+[![ARC](https://img.shields.io/badge/ARC-A--01%20%C2%B7%20ATLAS-8b949e?style=flat-square&labelColor=0d1117)](ARGENT_RELEASE_STANDARD.md)
 [![license](https://img.shields.io/badge/license-MIT-8b949e?style=flat-square&labelColor=0d1117)](LICENSE)
 [![discussions](https://img.shields.io/badge/discussions-Q%26A-8b949e?style=flat-square&labelColor=0d1117)](https://github.com/raxwqx/argent/discussions)
 
@@ -85,6 +86,26 @@ $ pipx install git+https://github.com/raxwqx/argent.git
 
 Дальше предполагается, что команда `argent` есть в `PATH`. Внутри репозитория
 без установки то же самое делает `python -m argent ...`.
+
+---
+
+## Релизы
+
+У каждого релиза два номера: SemVer — совместимость, ARC — этап разработки.
+Первый релиз — **ARGENT A-01 | ATLAS**.
+
+| ARC | SemVer | Имя | Этап |
+| --- | --- | --- | --- |
+| A-01 | 0.1.0 | ATLAS | Foundation |
+
+A-01 — начальное ядро: ассемблер, интерпретатор, DFS-исследование, мост к z3,
+конкретный replay, корпус из 58 программ и 84 теста.
+
+- [Заметки о релизе](https://github.com/raxwqx/argent/releases/tag/v0.1.0)
+- [Стандарт ARC-1.0](ARGENT_RELEASE_STANDARD.md)
+
+Заголовки релизов — `ARGENT A-01 | ATLAS`; теги и wheel остаются в SemVer
+(`v0.1.0`, `argent_symex-0.1.0`).
 
 ---
 
@@ -267,6 +288,7 @@ tools/          генератор ассетов (GIF, MP4, анимирова�
 assets/         баннер, анимированный конвейер, запись терминала
 docs/           заметки о дизайне
 bench/run.py    точка входа бенчмарка
+ARGENT_RELEASE_STANDARD.md  семейства релизов и идентификаторы (ARC-1.0)
 ```
 
 ---

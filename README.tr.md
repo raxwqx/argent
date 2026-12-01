@@ -8,6 +8,7 @@
 
 [![ci](https://img.shields.io/github/actions/workflow/status/raxwqx/argent/ci.yml?branch=master&style=flat-square&label=ci&labelColor=0d1117&color=8b949e)](https://github.com/raxwqx/argent/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/raxwqx/argent?style=flat-square&labelColor=0d1117&color=8b949e)](https://github.com/raxwqx/argent/releases)
+[![ARC](https://img.shields.io/badge/ARC-A--01%20%C2%B7%20ATLAS-8b949e?style=flat-square&labelColor=0d1117)](ARGENT_RELEASE_STANDARD.md)
 [![license](https://img.shields.io/badge/license-MIT-8b949e?style=flat-square&labelColor=0d1117)](LICENSE)
 [![discussions](https://img.shields.io/badge/discussions-Q%26A-8b949e?style=flat-square&labelColor=0d1117)](https://github.com/raxwqx/argent/discussions)
 
@@ -84,6 +85,26 @@ depo sayfasından `Code -> Download ZIP` alıp `pip install ./argent-master.zip`
 
 Aşağıdaki komutlar `argent` giriş noktasının `PATH` üzerinde olduğunu varsayar.
 Kurulum yapmadan depo içinde `python -m argent ...` aynı işi görür.
+
+---
+
+## Sürümler
+
+Her sürüm iki numara taşır: uyumluluk için SemVer, geliştirme dönemi için ARC.
+İlki **ARGENT A-01 | ATLAS**.
+
+| ARC | SemVer | Ad | Dönem |
+| --- | --- | --- | --- |
+| A-01 | 0.1.0 | ATLAS | Temel |
+
+A-01 ilk çekirdektir: assembler, yorumlayıcı, DFS keşfi, z3 köprüsü, somut
+replay, 58 programlık korpus ve 84 test.
+
+- [Sürüm notları](https://github.com/raxwqx/argent/releases/tag/v0.1.0)
+- [ARC-1.0 standardı](ARGENT_RELEASE_STANDARD.md)
+
+Sürüm başlıkları `ARGENT A-01 | ATLAS` biçiminde; etiketler ve wheel SemVer'de
+kalır (`v0.1.0`, `argent_symex-0.1.0`).
 
 ---
 
@@ -265,6 +286,7 @@ tools/          varlık üreteci (GIF, MP4, hareketli SVG), gerçek CLI çıktı
 assets/         banner, hareketli hat, terminal kaydı
 docs/           tasarım notları
 bench/run.py    kıyaslama giriş noktası
+ARGENT_RELEASE_STANDARD.md  sürüm aileleri ve kimlikler (ARC-1.0)
 ```
 
 ---
