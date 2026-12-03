@@ -3,400 +3,1544 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Argent — interactive pipeline</title>
-<meta name="description" content="Click through the stages of a small symbolic execution engine.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230d1117'/%3E%3Cpath d='M16 6l10 10-10 10L6 16z' fill='%23c9d1d9'/%3E%3C/svg%3E">
+<title>Argent — find the input, then prove it</title>
+<meta name="description" content="A from-scratch symbolic executor for a 32-bit ISA. z3-backed path exploration, infeasible-path pruning, and concrete replay for every solution.">
+<meta name="theme-color" content="#0d1117">
+<meta property="og:title" content="Argent — symbolic execution you can read">
+<meta property="og:description" content="Every reported input is a witnessed input. 1,566 lines, 84 tests, 54/54 verified.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raxwqx.github.io/argent/">
+<link rel="canonical" href="https://raxwqx.github.io/argent/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230d1117'/%3E%3Cpath d='M16 5l11 11-11 11L5 16z' fill='none' stroke='%23f2e8d5' stroke-width='1.6'/%3E%3Cpath d='M16 12l4 4-4 4-4-4z' fill='%23f2e8d5'/%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #0d1117;
-    --panel: #11161d;
-    --panel-2: #161b22;
-    --edge: #30363d;
-    --edge-soft: #21262d;
+    --bg-deep: #090d12;
+    --panel: #10161f;
+    --panel-2: #131a24;
+    --edge: rgba(230, 237, 243, 0.10);
+    --edge-strong: rgba(230, 237, 243, 0.18);
     --fg: #c9d1d9;
-    --bright: #e6edf3;
-    --dim: #6e7681;
-    --faint: #484f58;
-    --mono: ui-monospace, SFMono-Regular, "Fira Code", "DejaVu Sans Mono", monospace;
-    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bright: #f0f4f8;
+    --dim: #8b949e;
+    --faint: #5b6572;
+    --cream: #f2e8d5;
+    --cream-dim: rgba(242, 232, 213, 0.62);
+    --ok: #7ee2b8;
+    --warn: #e3b341;
+    --mono: ui-monospace, "SFMono-Regular", "Fira Code", "DejaVu Sans Mono", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Cantarell", sans-serif;
+    --r: 14px;
+    --max: 1140px;
   }
 
   * { box-sizing: border-box; }
 
-  html, body { margin: 0; min-height: 100%; }
+  html { scroll-behavior: smooth; }
 
   body {
+    margin: 0;
     background: var(--bg);
     color: var(--fg);
     font-family: var(--sans);
-    line-height: 1.55;
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
 
-  body::before {
-    content: "";
+  ::selection { background: rgba(242, 232, 213, 0.18); color: var(--bright); }
+
+  a { color: inherit; text-decoration: none; }
+
+  code, pre, .mono { font-family: var(--mono); }
+
+  /* ---------- atmosphere ---------- */
+
+  .bg-grid {
     position: fixed;
     inset: 0;
+    z-index: 0;
     pointer-events: none;
     background-image:
-      linear-gradient(to right, #141a21 1px, transparent 1px),
-      linear-gradient(to bottom, #141a21 1px, transparent 1px);
-    background-size: 32px 32px;
-    opacity: 0.55;
+      linear-gradient(to right, rgba(230, 237, 243, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(230, 237, 243, 0.035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 20%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 20%, transparent 78%);
+  }
+
+  .glow {
+    position: fixed;
+    top: -30vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(1200px, 120vw);
+    height: 70vh;
     z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(242, 232, 213, 0.075), transparent 62%);
+    filter: blur(20px);
   }
 
-  header, main, footer { position: relative; z-index: 1; }
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: var(--max);
+    margin: 0 auto;
+    padding: 0 clamp(20px, 4vw, 40px);
+  }
 
-  header {
+  /* ---------- nav ---------- */
+
+  .progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cream), rgba(242, 232, 213, 0.2));
+    z-index: 60;
+  }
+
+  header.nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    background: rgba(13, 17, 23, 0.72);
+    border-bottom: 1px solid var(--edge);
+  }
+
+  .nav-in {
+    max-width: var(--max);
+    margin: 0 auto;
+    padding: 0 clamp(20px, 4vw, 40px);
+    height: 64px;
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 24px;
-    padding: 26px clamp(20px, 5vw, 56px) 18px;
-    border-bottom: 1px solid var(--edge-soft);
-    flex-wrap: wrap;
+    align-items: center;
+    gap: 28px;
   }
 
-  .brand { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-
-  .brand .mark { color: var(--dim); font-family: var(--mono); font-size: 12px; }
-
-  .brand .name {
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-family: var(--mono);
-    font-size: 28px;
-    font-weight: 700;
-    letter-spacing: 8px;
-    background: linear-gradient(180deg, #f7f9fb, #d3dae2 42%, #8b949e 52%, #c3ccd5 62%, #7d8792);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  .brand .tag {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: 3px;
-    color: var(--dim);
+    font-size: 13px;
+    letter-spacing: 0.32em;
+    color: var(--bright);
     text-transform: uppercase;
   }
 
-  nav { font-family: var(--mono); font-size: 13px; color: var(--faint); }
-  nav a { color: var(--dim); text-decoration: none; }
-  nav a:hover, nav a:focus-visible { color: var(--bright); text-decoration: underline; }
-  nav span { margin: 0 8px; }
+  .brand svg { width: 18px; height: 18px; flex: none; }
 
-  main {
-    flex: 1;
-    display: grid;
-    grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
-    gap: clamp(20px, 4vw, 48px);
-    padding: clamp(24px, 4vw, 48px) clamp(20px, 5vw, 56px);
-    align-items: start;
-  }
+  .brand b { font-weight: 500; }
 
-  .rail {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding-left: 22px;
-  }
-
-  .rail::before {
-    content: "";
-    position: absolute;
-    left: 9px;
-    top: 14px;
-    bottom: 14px;
-    width: 1px;
-    background: linear-gradient(#30363d, #8b949e 40%, #8b949e 60%, #30363d);
-  }
-
-  .stage {
-    position: relative;
-    appearance: none;
-    width: 100%;
-    text-align: left;
-    font: inherit;
-    color: inherit;
-    background: var(--panel);
-    border: 1px solid var(--edge);
-    border-radius: 9px;
-    padding: 12px 16px;
-    cursor: pointer;
-    transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
-  }
-
-  .stage::before {
-    content: "";
-    position: absolute;
-    left: -18px;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    margin-top: -3.5px;
-    transform: rotate(45deg);
-    background: var(--faint);
-    transition: background 140ms ease, box-shadow 140ms ease;
-  }
-
-  .stage:hover { border-color: var(--dim); background: var(--panel-2); }
-
-  .stage:focus-visible { outline: 2px solid var(--dim); outline-offset: 2px; }
-
-  .stage[aria-selected="true"] {
-    border-color: var(--bright);
-    background: var(--panel-2);
-  }
-
-  .stage[aria-selected="true"]::before {
-    background: var(--bright);
-    box-shadow: 0 0 10px rgba(230, 237, 243, 0.55);
-  }
-
-  .stage .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .stage .num { font-family: var(--mono); font-size: 11px; color: var(--faint); }
-  .stage .label {
-    font-family: var(--mono);
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    color: var(--fg);
-  }
-  .stage[aria-selected="true"] .label { color: var(--bright); }
-  .stage .file { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 2px; }
-
-  .panel {
-    border: 1px solid var(--edge);
-    border-radius: 10px;
-    background: var(--panel);
-    overflow: hidden;
-    min-width: 0;
-  }
-
-  .panel-head {
+  .nav-links {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--edge-soft);
+    gap: 26px;
+    margin-left: auto;
     font-family: var(--mono);
     font-size: 12px;
+    letter-spacing: 0.08em;
     color: var(--dim);
-    background: #0f141a;
   }
 
-  .panel-head .path { color: var(--fg); }
-  .panel-head .lines { color: var(--faint); }
+  .nav-links a {
+    position: relative;
+    padding: 6px 0;
+    transition: color 0.2s ease;
+  }
 
-  .panel-body { padding: 18px 16px 8px; }
+  .nav-links a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--cream);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.25s ease;
+  }
 
-  .panel h2 {
-    margin: 0 0 6px;
+  .nav-links a:hover { color: var(--bright); }
+  .nav-links a:hover::after,
+  .nav-links a.active::after { transform: scaleX(1); }
+  .nav-links a.active { color: var(--bright); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid var(--edge-strong);
+    background: transparent;
+    color: var(--bright);
     font-family: var(--mono);
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover { transform: translateY(-1px); border-color: rgba(242, 232, 213, 0.45); }
+  .btn.primary {
+    background: var(--cream);
+    border-color: var(--cream);
+    color: #12171e;
     font-weight: 600;
-    font-size: 15px;
-    letter-spacing: 0.4px;
+  }
+  .btn.primary:hover { background: #fff6e4; }
+  .btn svg { width: 15px; height: 15px; }
+
+  .nav .btn { height: 36px; padding: 0 14px; }
+
+  /* ---------- hero ---------- */
+
+  .hero {
+    padding: clamp(64px, 9vw, 110px) 0 clamp(40px, 5vw, 64px);
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+    border: 1px solid var(--edge);
+    background: rgba(242, 232, 213, 0.03);
+    padding: 7px 13px;
+    border-radius: 999px;
+  }
+
+  .eyebrow .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 10px rgba(126, 226, 184, 0.8);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: clamp(32px, 5vw, 64px);
+    align-items: center;
+    margin-top: 26px;
+  }
+
+  .hero-grid > * { min-width: 0; }
+
+  h1 {
+    margin: 0;
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: clamp(38px, 4.9vw, 58px);
+    line-height: 1.04;
+    letter-spacing: -0.045em;
     color: var(--bright);
   }
 
-  .panel p { margin: 0 0 16px; color: var(--dim); font-size: 14px; max-width: 70ch; }
-
-  pre {
-    margin: 0;
-    padding: 14px 16px;
-    max-height: min(58vh, 620px);
-    overflow: auto;
-    border-top: 1px solid var(--edge-soft);
-    background: #0b0f14;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    line-height: 1.6;
-    tab-size: 4;
+  h1 em {
+    font-style: normal;
+    color: var(--cream);
+    position: relative;
   }
 
-  code { font-family: inherit; white-space: pre; }
+  h1 .thin { color: var(--dim); }
 
-  .tok-key { color: #e6edf3; }
-  .tok-str { color: #a8b3bf; }
-  .tok-com { color: #6e7681; font-style: italic; }
-  .tok-num { color: #d8dee4; }
-  .tok-def { color: #f0f6fc; font-weight: 600; }
+  .lede {
+    margin: 24px 0 0;
+    max-width: 50ch;
+    font-size: clamp(15px, 1.35vw, 17px);
+    line-height: 1.65;
+    color: var(--dim);
+  }
+
+  .lede b { color: var(--fg); font-weight: 600; }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 30px;
+  }
+
+  /* ---------- terminal ---------- */
+
+  .term {
+    position: relative;
+    border: 1px solid var(--edge-strong);
+    border-radius: var(--r);
+    background: linear-gradient(180deg, #121a24, #0c1218);
+    box-shadow:
+      0 30px 80px -30px rgba(0, 0, 0, 0.9),
+      0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+    overflow: hidden;
+    transform: perspective(1200px) rotateX(1deg) rotateY(-2deg);
+  }
+
+  .term::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(115deg, rgba(255,255,255,0.05), transparent 42%);
+  }
+
+  .term-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--edge);
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  .term-bar i {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #2c343e;
+    display: block;
+  }
+
+  .term-bar i:nth-child(1) { background: #4a2f33; }
+  .term-bar i:nth-child(2) { background: #4a4230; }
+  .term-bar i:nth-child(3) { background: #2d4438; }
+
+  .term-title {
+    margin-left: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--faint);
+    letter-spacing: 0.04em;
+  }
+
+  .term-body {
+    padding: 20px 20px 24px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.85;
+    color: var(--fg);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .term-body .cmd { color: var(--bright); }
+  .term-body .p { color: var(--faint); }
+  .term-body .k { color: var(--faint); }
+  .term-body .v { color: var(--bright); }
+  .term-body .g { color: var(--ok); }
+  .term-body .y { color: var(--cream); }
+
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 15px;
+    background: var(--cream);
+    vertical-align: -2px;
+    animation: blink 1.15s steps(1) infinite;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .term-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--edge);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .term-foot .ok { color: var(--ok); }
+
+  /* ---------- stats ---------- */
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--edge);
+    border-bottom: 1px solid var(--edge);
+    margin-top: clamp(40px, 6vw, 72px);
+  }
+
+  .stat {
+    padding: 26px 8px;
+    border-right: 1px solid var(--edge);
+    text-align: center;
+  }
+
+  .stat:last-child { border-right: 0; }
+
+  .stat b {
+    display: block;
+    font-family: var(--mono);
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 500;
+    color: var(--bright);
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .stat span {
+    display: block;
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  /* ---------- sections ---------- */
+
+  section { padding: clamp(64px, 9vw, 110px) 0; }
+
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+  }
+
+  .sec-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--faint);
+  }
+
+  h2 {
+    margin: 0;
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: clamp(26px, 3.4vw, 40px);
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    color: var(--bright);
+  }
+
+  .sec-sub {
+    margin: 14px 0 0;
+    max-width: 62ch;
+    color: var(--dim);
+    font-size: 15.5px;
+  }
+
+  .sec-sub b { color: var(--fg); font-weight: 600; }
+
+  /* ---------- rule ---------- */
+
+  .rule {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r);
+    padding: 28px;
+    background:
+      radial-gradient(100% 140% at 50% 0%, rgba(242, 232, 213, 0.045), transparent 60%),
+      var(--panel);
+  }
+
+  .rule-step { text-align: center; }
+
+  .rule-step .n {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--faint);
+  }
+
+  .rule-step .t {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--bright);
+  }
+
+  .rule-step .d {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+
+  .rule-arrow {
+    font-family: var(--mono);
+    color: var(--faint);
+    font-size: 16px;
+  }
+
+  .rule-step.win .t { color: var(--ok); }
+  .rule-step.win .n { color: rgba(126, 226, 184, 0.6); }
+
+  /* ---------- pipeline ---------- */
+
+  .pipe {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+
+  .tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .tab .i {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--faint);
+    width: 18px;
+    flex: none;
+  }
+
+  .tab:hover { color: var(--fg); background: rgba(255, 255, 255, 0.025); }
+
+  .tab[aria-selected="true"] {
+    color: var(--bright);
+    background: var(--panel);
+    border-color: var(--edge-strong);
+  }
+
+  .tab[aria-selected="true"] .i { color: var(--cream); }
+
+  .tab .sub {
+    display: block;
+    margin-top: 4px;
+    font-family: var(--sans);
+    font-size: 12px;
+    color: var(--faint);
+  }
+
+  .tab .txt { flex: 1; }
+
+  .code-card {
+    border: 1px solid var(--edge-strong);
+    border-radius: var(--r);
+    background: var(--panel);
+    overflow: hidden;
+    min-height: 356px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .code-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--edge);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--faint);
+  }
+
+  .code-head .file { color: var(--bright); }
+  .code-head .pill {
+    margin-left: auto;
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .code-body {
+    position: relative;
+    margin: 0;
+    padding: 18px 20px 22px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--fg);
+    overflow-x: auto;
+    flex: 1;
+  }
+
+  .code-body .ln { color: #39424e; user-select: none; display: inline-block; width: 30px; }
+  .code-body .kw { color: #ff9d8a; }
+  .code-body .fn { color: var(--cream); }
+  .code-body .st { color: #a5d6a7; }
+  .code-body .cm { color: var(--faint); font-style: italic; }
+  .code-body .nm { color: #9ecbff; }
+
+  .code-note {
+    padding: 14px 18px;
+    border-top: 1px solid var(--edge);
+    font-size: 12.5px;
+    color: var(--dim);
+    line-height: 1.55;
+  }
+
+  .code-note b { color: var(--fg); }
+
+  /* ---------- commands ---------- */
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .card {
+    border: 1px solid var(--edge);
+    border-radius: var(--r);
+    background: linear-gradient(180deg, rgba(255,255,255,0.018), transparent 60%), var(--panel);
+    padding: 22px;
+    transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: var(--edge-strong);
+    background: var(--panel-2);
+  }
+
+  .card h3 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--bright);
+  }
+
+  .card p {
+    margin: 10px 0 0;
+    font-size: 13.5px;
+    color: var(--dim);
+    line-height: 1.6;
+  }
+
+  .card pre {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: var(--bg-deep);
+    border: 1px solid var(--edge);
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--fg);
+    overflow-x: auto;
+  }
+
+  .card pre .p { color: var(--faint); }
+  .card pre .g { color: var(--ok); }
+  .card pre .y { color: var(--cream); }
+
+  /* ---------- bench ---------- */
+
+  .bench {
+    border: 1px solid var(--edge);
+    border-radius: var(--r);
+    background: var(--panel);
+    overflow: hidden;
+  }
+
+  .bench-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--edge);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+    flex-wrap: wrap;
+  }
+
+  .bench-top .seed { color: var(--cream); }
+
+  .bench-note {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .bench table { width: 100%; border-collapse: collapse; }
+
+  .bench th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--faint);
+    font-weight: 400;
+    text-align: left;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--edge);
+    white-space: nowrap;
+  }
+
+  .bench td {
+    padding: 12px 20px;
+    border-bottom: 1px solid rgba(230, 237, 243, 0.045);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  .bench tr:last-child td { border-bottom: 0; }
+
+  .bench td.name { color: var(--bright); }
+  .bench td.dim { color: var(--faint); }
+
+  .bar {
+    display: inline-block;
+    height: 6px;
+    width: 0;
+    min-width: 4px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--cream), rgba(242, 232, 213, 0.25));
+    vertical-align: middle;
+    transition: width 1s cubic-bezier(.2,.8,.2,1);
+  }
+
+  .bench .total td {
+    border-top: 1px solid var(--edge-strong);
+    color: var(--bright);
+    font-weight: 500;
+  }
+
+  .bench-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 26px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--edge);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--dim);
+  }
+
+  .bench-foot .ok { color: var(--ok); }
+
+  /* ---------- limits ---------- */
+
+  .limits {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .limit {
+    border: 1px solid var(--edge);
+    border-radius: var(--r);
+    padding: 22px;
+    background: var(--panel);
+  }
+
+  .limit .tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--warn);
+    border: 1px solid rgba(227, 179, 65, 0.35);
+    background: rgba(227, 179, 65, 0.06);
+    border-radius: 999px;
+    padding: 3px 9px;
+    margin-bottom: 12px;
+  }
+
+  .limit h3 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--bright);
+  }
+
+  .limit p {
+    margin: 9px 0 0;
+    font-size: 13.5px;
+    color: var(--dim);
+    line-height: 1.6;
+  }
+
+  /* ---------- release ---------- */
+
+  .release {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 28px;
+    border: 1px solid var(--edge-strong);
+    border-radius: var(--r);
+    padding: clamp(26px, 4vw, 40px);
+    background:
+      radial-gradient(120% 160% at 0% 0%, rgba(242, 232, 213, 0.06), transparent 55%),
+      var(--panel);
+  }
+
+  .release .id {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .release h3 {
+    margin: 10px 0 0;
+    font-family: var(--mono);
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    color: var(--bright);
+  }
+
+  .release h3 span { color: var(--cream); }
+
+  .release p {
+    margin: 14px 0 0;
+    color: var(--dim);
+    font-size: 14.5px;
+    max-width: 52ch;
+  }
+
+  .release .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .release .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: stretch;
+    justify-content: center;
+  }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--edge);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .meta-row span { color: var(--faint); }
+  .meta-row b { color: var(--fg); font-weight: 400; }
+
+  /* ---------- footer ---------- */
 
   footer {
+    border-top: 1px solid var(--edge);
+    padding: 44px 0 56px;
+  }
+
+  .foot {
     display: flex;
-    gap: 12px;
-    align-items: baseline;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 30px;
     flex-wrap: wrap;
-    padding: 16px clamp(20px, 5vw, 56px) 26px;
-    border-top: 1px solid var(--edge-soft);
+  }
+
+  .foot .brand { font-size: 12px; }
+
+  .foot p {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--faint);
+    max-width: 44ch;
+  }
+
+  .foot-links {
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
     font-family: var(--mono);
     font-size: 12px;
     color: var(--dim);
   }
 
-  footer .rule { color: var(--bright); }
+  .foot-links a { transition: color 0.2s ease; }
+  .foot-links a:hover { color: var(--bright); }
 
-  @media (max-width: 760px) {
-    main { grid-template-columns: 1fr; }
-    .rail { flex-direction: row; overflow-x: auto; padding: 0 0 12px; gap: 8px; }
-    .rail::before, .stage::before { display: none; }
-    .stage { min-width: 168px; }
-    .stage .file { display: none; }
-    pre { font-size: 11.5px; max-height: 46vh; }
+  /* ---------- reveal ---------- */
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.7s ease, transform 0.7s cubic-bezier(.2,.8,.2,1);
+  }
+
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* ---------- install bar ---------- */
+
+  .install {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 30px;
+    padding: 6px 6px 6px 16px;
+    border: 1px solid var(--edge-strong);
+    border-radius: 10px;
+    background: var(--bg-deep);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .install .p { color: var(--faint); font-family: var(--mono); font-size: 12px; flex: none; }
+
+  .install code {
+    font-size: 11.5px;
+    color: var(--fg);
+    white-space: normal;
+    overflow-wrap: normal;
+    line-height: 1.5;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 0;
+  }
+
+  .copy {
+    flex: none;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid var(--edge-strong);
+    background: transparent;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .copy:hover { color: var(--bright); border-color: rgba(242, 232, 213, 0.4); }
+  .copy.done { color: var(--ok); border-color: rgba(126, 226, 184, 0.4); }
+
+  /* ---------- responsive ---------- */
+
+  @media (max-width: 960px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+    .term { transform: none; }
+    .pipe { grid-template-columns: 1fr; }
+    .tabs { flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
+    .tab { flex: none; width: auto; }
+    .tab .sub { display: none; }
+    .cards, .limits { grid-template-columns: 1fr 1fr; }
+    .release { grid-template-columns: 1fr; }
+    .rule { grid-template-columns: 1fr; gap: 8px; }
+    .rule-arrow { transform: rotate(90deg); justify-self: center; }
+  }
+
+  @media (max-width: 720px) {
+    .nav-links { display: none; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat:nth-child(2) { border-right: 0; }
+    .stat:nth-child(1), .stat:nth-child(2) { border-bottom: 1px solid var(--edge); }
+    .cards, .limits { grid-template-columns: 1fr; }
+    .bench th:nth-child(2), .bench td:nth-child(2),
+    .bench th:nth-child(5), .bench td:nth-child(5) { display: none; }
+    .install code { font-size: 11px; }
+    .install { align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
+    .install .p { padding-top: 5px; }
+    .install .copy { margin-top: 1px; }
+    .term-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * { transition: none !important; }
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+    .reveal { opacity: 1; transform: none; }
   }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">
-    <span class="mark">&#9670;</span>
-    <span class="name">ARGENT</span>
-    <span class="tag">interactive pipeline</span>
+
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="glow" aria-hidden="true"></div>
+<div class="progress" id="progress" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="Argent home">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 3.5 28.5 16 16 28.5 3.5 16Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M16 10.5 21.5 16 16 21.5 10.5 16Z" fill="currentColor"/>
+      </svg>
+      <b>Argent</b>
+    </a>
+
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#pipeline">Pipeline</a>
+      <a href="#commands">Commands</a>
+      <a href="#bench">Bench</a>
+      <a href="#limits">Limits</a>
+      <a href="#release">Release</a>
+    </nav>
+
+    <a class="btn" href="https://github.com/raxwqx/argent" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
   </div>
-  <nav>
-    <a href="https://github.com/raxwqx/argent">repository</a><span>/</span><a href="https://github.com/raxwqx/argent/blob/master/docs/DESIGN.md">design notes</a>
-  </nav>
 </header>
 
-<main>
-  <section class="rail" id="rail" role="tablist" aria-label="Pipeline stages"></section>
+<main id="top">
 
-  <section class="panel" role="tabpanel" aria-live="polite">
-    <div class="panel-head">
-      <span class="path" id="path"></span>
-      <span class="lines" id="lines"></span>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <span class="eyebrow"><span class="dot"></span> ARC A-01 · ATLAS &nbsp;—&nbsp; v0.1.0</span>
+
+      <div class="hero-grid">
+        <div>
+          <h1>Find the input.<br><span class="thin">Then</span> <em>prove it.</em></h1>
+
+          <p class="lede">
+            A from-scratch <b>symbolic executor</b> for a small 32-bit ISA.
+            It walks the program symbolically, prunes infeasible paths with z3,
+            extracts a model — and then runs that model for real before reporting it.
+          </p>
+
+          <div class="install">
+            <span class="p">$</span>
+            <code id="install-cmd">pip install https://github.com/raxwqx/argent/<wbr>releases/download/v0.1.0/<wbr>argent_symex-0.1.0-py3-none-any.whl</code>
+            <button class="copy" data-copy="#install-cmd" aria-label="Copy install command">copy</button>
+          </div>
+
+          <div class="cta">
+            <a class="btn primary" href="https://github.com/raxwqx/argent" target="_blank" rel="noopener">
+              Read the source
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+            </a>
+            <a class="btn" href="https://github.com/raxwqx/argent/releases/tag/v0.1.0" target="_blank" rel="noopener">
+              v0.1.0 release
+            </a>
+          </div>
+        </div>
+
+        <div class="term" role="img" aria-label="Terminal output of argent solve on a 6-byte hash gate">
+          <div class="term-bar">
+            <i></i><i></i><i></i>
+            <span class="term-title">argent — zsh</span>
+          </div>
+          <div class="term-body"><span class="p">$</span> <span class="cmd">argent solve corpus/hash-00.sasm -n 6</span>
+
+  <span class="k">program</span>    corpus/hash-00.sasm
+  <span class="k">goal</span>       @20 (win)
+  <span class="k">input size</span> 6 byte(s)
+
+  <span class="k">status</span>     <span class="v">sat</span>
+  <span class="k">input</span>      <span class="v">50 b7 c0 34 0a 6f</span>
+  <span class="k">verified</span>   <span class="g">yes, concrete replay reached the goal</span>
+
+  <span class="k">paths</span>      9
+  <span class="k">forks</span>      1
+  <span class="k">solver</span>     3 call(s)
+  <span class="k">time</span>       0.456 s<span class="cursor"></span></div>
+          <div class="term-foot"><span class="ok">●</span> every reported input was replayed</div>
+        </div>
+      </div>
+
+      <div class="stats reveal">
+        <div class="stat"><b>1,566</b><span>lines of core</span></div>
+        <div class="stat"><b>84</b><span>tests</span></div>
+        <div class="stat"><b>58</b><span>programs</span></div>
+        <div class="stat"><b>54 / 54</b><span>verified</span></div>
+      </div>
     </div>
-    <div class="panel-body">
-      <h2 id="title"></h2>
-      <p id="blurb"></p>
-    </div>
-    <pre><code id="code"></code></pre>
   </section>
+
+  <!-- RULE -->
+  <section id="rule" style="padding-top:0;">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-num">01 / THE RULE</span>
+        <h2>A model is not an answer.<br>A replay is.</h2>
+      </div>
+
+      <div class="rule reveal">
+        <div class="rule-step">
+          <div class="n">STEP 01</div>
+          <div class="t">symbolic walk</div>
+          <div class="d">forks at data-dependent branches</div>
+        </div>
+        <div class="rule-arrow">→</div>
+        <div class="rule-step">
+          <div class="n">STEP 02</div>
+          <div class="t">z3 model</div>
+          <div class="d">one candidate input</div>
+        </div>
+        <div class="rule-arrow">→</div>
+        <div class="rule-step win">
+          <div class="n">STEP 03</div>
+          <div class="t">concrete replay</div>
+          <div class="d">same interpreter, same bytes</div>
+        </div>
+      </div>
+
+      <p class="sec-sub reveal" style="margin-top:22px;">
+        If the replay does not reach the goal, the result is thrown away and the search continues.
+        That is why the CLI prints <b>verified</b> next to an input, and why <b>no model</b> is a valid answer.
+      </p>
+    </div>
+  </section>
+
+  <!-- PIPELINE -->
+  <section id="pipeline">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-num">02 / PIPELINE</span>
+        <h2>Five stages, no wrappers.</h2>
+      </div>
+      <p class="sec-sub reveal" style="margin:-22px 0 36px;">
+        z3 is called directly. Every stage is a file you can open, read, and change.
+      </p>
+
+      <div class="pipe reveal">
+        <div class="tabs" role="tablist" aria-label="Pipeline stages">
+          <button class="tab" role="tab" aria-selected="true" aria-controls="p-asm" id="t-asm" data-panel="p-asm">
+            <span class="i">01</span>
+            <span class="txt">assemble<span class="sub">.sasm → instruction list</span></span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-exp" id="t-exp" data-panel="p-exp">
+            <span class="i">02</span>
+            <span class="txt">explore<span class="sub">fork at symbolic branches</span></span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-pru" id="t-pru" data-panel="p-pru">
+            <span class="i">03</span>
+            <span class="txt">prune<span class="sub">drop infeasible paths early</span></span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-mod" id="t-mod" data-panel="p-mod">
+            <span class="i">04</span>
+            <span class="txt">model<span class="sub">extract bytes from z3</span></span>
+          </button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-rep" id="t-rep" data-panel="p-rep">
+            <span class="i">05</span>
+            <span class="txt">replay<span class="sub">prove it, or discard it</span></span>
+          </button>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span class="file" id="file-name">corpus/eq-00.sasm</span>
+            <span class="pill" id="file-lang">source</span>
+          </div>
+
+          <pre class="code-body" id="p-asm" role="tabpanel" aria-labelledby="t-asm"><span class="cm"># eq-00 · family: eq</span>
+start:
+    <span class="fn">movi</span>  r1, <span class="nm">0x1000</span>
+    <span class="fn">loadb</span> r2, r1, <span class="nm">0</span>
+    <span class="fn">movi</span>  r3, <span class="nm">0x6f</span>
+    <span class="fn">cmp</span>   r2, r3
+    <span class="fn">jne</span>   fail
+    <span class="fn">jmp</span>   win
+
+fail:
+    <span class="fn">movi</span>  r0, <span class="nm">0</span>
+    <span class="fn">syscall</span> <span class="nm">1</span>
+win:
+    <span class="fn">movi</span>  r0, <span class="nm">1</span>
+    <span class="fn">syscall</span> <span class="nm">1</span></pre>
+
+          <pre class="code-body" id="p-exp" role="tabpanel" aria-labelledby="t-exp" hidden><span class="kw">if</span> z3.is_true(simplified):
+    state.pc = target
+    stack.append(state)
+    <span class="kw">continue</span>
+
+<span class="kw">if</span> z3.is_false(simplified):
+    stack.append(state)
+    <span class="kw">continue</span>
+
+stats[<span class="st">"forks"</span>] += <span class="nm">1</span>
+<span class="kw">for</span> taken <span class="kw">in</span> (<span class="kw">True</span>, <span class="kw">False</span>):
+    child = state.<span class="fn">fork</span>()
+    <span class="kw">if</span> taken:
+        child.pc = target
+        child.constraints.append(simplified)
+    <span class="kw">else</span>:
+        child.constraints.append(z3.<span class="fn">Not</span>(simplified))</pre>
+
+          <pre class="code-body" id="p-pru" role="tabpanel" aria-labelledby="t-pru" hidden>    status, _ = <span class="fn">check</span>(child.constraints, self.solver_timeout_ms)
+    stats[<span class="st">"solver_calls"</span>] += <span class="nm">1</span>
+    <span class="kw">if</span> status == SAT:
+        stack.append(child)
+    <span class="kw">elif</span> status == UNSAT:
+        stats[<span class="st">"pruned"</span>] += <span class="nm">1</span>
+
+<span class="cm"># infeasible paths are dropped before they</span>
+<span class="cm"># cost another instruction.</span></pre>
+
+          <pre class="code-body" id="p-mod" role="tabpanel" aria-labelledby="t-mod" hidden><span class="kw">def</span> <span class="fn">model_bytes</span>(solver, names):
+    <span class="st">"""Read named 8-bit symbols out of a model."""</span>
+    model = solver.<span class="fn">model</span>()
+    values = <span class="fn">bytearray</span>()
+    <span class="kw">for</span> name <span class="kw">in</span> names:
+        expr = z3.<span class="fn">BitVec</span>(name, <span class="nm">8</span>)
+        value = model.<span class="fn">eval</span>(expr, model_completion=<span class="kw">True</span>).<span class="fn">as_long</span>()
+        values.append(value &amp; <span class="nm">0xFF</span>)
+    <span class="kw">return</span> <span class="fn">bytes</span>(values)</pre>
+
+          <pre class="code-body" id="p-rep" role="tabpanel" aria-labelledby="t-rep" hidden><span class="kw">def</span> <span class="fn">verify</span>(program, data, target=<span class="kw">None</span>, avoid=(), ...):
+    <span class="st">"""Replay ``data`` concretely and confirm the goal is met."""</span>
+    trace = <span class="fn">run_concrete</span>(program, data, ...)
+    <span class="kw">if</span> <span class="kw">not</span> trace[<span class="st">"halted"</span>]:
+        <span class="kw">return</span> <span class="kw">False</span>
+    <span class="kw">if</span> <span class="fn">any</span>(pc <span class="kw">in</span> <span class="fn">set</span>(avoid) <span class="kw">for</span> pc <span class="kw">in</span> trace[<span class="st">"visited"</span>]):
+        <span class="kw">return</span> <span class="kw">False</span>
+    <span class="kw">return</span> target <span class="kw">in</span> trace[<span class="st">"visited"</span>]</pre>
+
+          <div class="code-note" id="code-note">
+            <b>One ISA, one interpreter.</b> The same state machine runs both symbolic exploration and the final concrete replay — that is what makes the proof meaningful.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMMANDS -->
+  <section id="commands">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-num">03 / COMMANDS</span>
+        <h2>Five verbs. That is the whole surface.</h2>
+      </div>
+
+      <div class="cards">
+        <div class="card reveal">
+          <h3>solve</h3>
+          <p>Recover an input that reaches a goal, then replay it.</p>
+          <pre><span class="p">$</span> argent solve prog.sasm -n 6
+<span class="g">status   sat</span>
+input    50 b7 c0 34 0a 6f</pre>
+        </div>
+        <div class="card reveal">
+          <h3>run</h3>
+          <p>Execute a program with concrete input and show the trace.</p>
+          <pre><span class="p">$</span> argent run prog.sasm --hex 50b7c0
+halted   yes
+steps    67</pre>
+        </div>
+        <div class="card reveal">
+          <h3>disasm</h3>
+          <p>Dump instructions with addresses and raw bytes.</p>
+          <pre><span class="p">$</span> argent disasm prog.sasm
+0000  movi r1, 0x1000
+0001  loadb r2, r1, 0</pre>
+        </div>
+        <div class="card reveal">
+          <h3>corpus</h3>
+          <p>Write a deterministic, seeded program corpus.</p>
+          <pre><span class="p">$</span> argent corpus -o corpus -p 1
+wrote 8 program(s)</pre>
+        </div>
+        <div class="card reveal">
+          <h3>bench</h3>
+          <p>Solve the corpus, report timings and path counts.</p>
+          <pre><span class="p">$</span> argent bench
+<span class="y">54/58 solved, 54 verified</span></pre>
+        </div>
+        <div class="card reveal" style="display:flex;flex-direction:column;justify-content:center;border-style:dashed;background:transparent;">
+          <h3 style="color:var(--dim);">--json</h3>
+          <p>Every command speaks JSON for automation.</p>
+          <pre>{"verified": true,
+ "input_hex": "6f"}</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BENCH -->
+  <section id="bench">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-num">04 / BENCH</span>
+        <h2>The honest table.</h2>
+      </div>
+      <p class="sec-sub reveal" style="margin:-22px 0 34px;">
+        Eight families, 58 programs, one seed. Four programs are <b>impossible by construction</b> —
+        the correct result there is “no model”.
+      </p>
+
+      <div class="bench reveal">
+        <div class="bench-top">
+          <span>corpus benchmark</span>
+          <span class="seed">seed=1337</span>
+          <span class="bench-note">one run · timings vary by machine</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>family</th>
+              <th>n</th>
+              <th>solved</th>
+              <th>verified</th>
+              <th>mean ms</th>
+              <th style="width:34%;">relative</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="name">eq</td><td>8</td><td>8</td><td>8</td><td>6.1</td><td><span class="bar" data-w="2%"></span></td></tr>
+            <tr><td class="name">xor</td><td>8</td><td>8</td><td>8</td><td>9.8</td><td><span class="bar" data-w="3%"></span></td></tr>
+            <tr><td class="name">arith</td><td>8</td><td>8</td><td>8</td><td>5.4</td><td><span class="bar" data-w="2%"></span></td></tr>
+            <tr><td class="name">chain</td><td>8</td><td>8</td><td>8</td><td>32.7</td><td><span class="bar" data-w="11%"></span></td></tr>
+            <tr><td class="name">sum</td><td>8</td><td>8</td><td>8</td><td>34.1</td><td><span class="bar" data-w="12%"></span></td></tr>
+            <tr><td class="name">hash</td><td>6</td><td>6</td><td>6</td><td>299.2</td><td><span class="bar" data-w="100%"></span></td></tr>
+            <tr><td class="name">maze</td><td>8</td><td>8</td><td>8</td><td>20.4</td><td><span class="bar" data-w="7%"></span></td></tr>
+            <tr><td class="name">impossible</td><td>4</td><td class="dim">0</td><td class="dim">0</td><td>6.3</td><td><span class="bar" data-w="2%" style="opacity:.35;"></span></td></tr>
+            <tr class="total"><td class="name">total</td><td>58</td><td>54</td><td>54</td><td>46.3</td><td></td></tr>
+          </tbody>
+        </table>
+        <div class="bench-foot">
+          <span><span class="ok">54/58</span> solved</span>
+          <span><span class="ok">54/54</span> verified by replay</span>
+          <span>290 solver calls</span>
+          <span>0 wrong answers</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIMITS -->
+  <section id="limits">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-num">05 / LIMITS</span>
+        <h2>What it is not.</h2>
+      </div>
+      <p class="sec-sub reveal" style="margin:-22px 0 34px;">
+        Written down on purpose. A tool that hides its edges cannot be trusted at its center.
+      </p>
+
+      <div class="limits">
+        <div class="limit reveal">
+          <span class="tag">not a replacement</span>
+          <h3>Angr stays king.</h3>
+          <p>Argent loads no real binaries and does not compete with production symbolic execution. It is the readable version of the same idea.</p>
+        </div>
+        <div class="limit reveal">
+          <span class="tag">scope</span>
+          <h3>One ISA, one file, no loader.</h3>
+          <p>Programs are plain-text assembly for a small 32-bit instruction set. Symbolic addresses, a binary loader, and path merging are future work — not features.</p>
+        </div>
+        <div class="limit reveal">
+          <span class="tag">honest numbers</span>
+          <h3>Zero users, zero revenue.</h3>
+          <p>The repository is days old and maintained by one person. The benchmark measures a corpus, not a market.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RELEASE -->
+  <section id="release">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-num">06 / RELEASE</span>
+        <h2>Version identity, not just SemVer.</h2>
+      </div>
+
+      <div class="release reveal">
+        <div>
+          <div class="id">ARGENT RELEASE CLASSIFICATION · ARC-1.0</div>
+          <h3>A-01 <span>·</span> ATLAS</h3>
+          <p>
+            Releases carry a family letter and a release number on top of their semantic version.
+            A-01 is the first atlas: the full pipeline, small enough to audit in an afternoon.
+          </p>
+          <div class="links">
+            <a class="btn primary" href="https://github.com/raxwqx/argent/releases/tag/v0.1.0" target="_blank" rel="noopener">Release notes</a>
+            <a class="btn" href="https://github.com/raxwqx/argent/blob/master/ARGENT_RELEASE_STANDARD.md" target="_blank" rel="noopener">Read ARC-1.0</a>
+          </div>
+        </div>
+        <div class="meta">
+          <div class="meta-row"><span>tag</span><b>v0.1.0</b></div>
+          <div class="meta-row"><span>identity</span><b>A-01 · ATLAS</b></div>
+          <div class="meta-row"><span>license</span><b>MIT</b></div>
+          <div class="meta-row"><span>python</span><b>3.9+</b></div>
+          <div class="meta-row" style="border-bottom:0;"><span>dependencies</span><b>z3-solver</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer>
-  <span>acceptance rule</span>
-  <span class="rule">an input is reported only if concrete replay reaches the goal</span>
+  <div class="wrap foot">
+    <div>
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 3.5 28.5 16 16 28.5 3.5 16Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M16 10.5 21.5 16 16 21.5 10.5 16Z" fill="currentColor"/>
+        </svg>
+        <b>Argent</b>
+      </a>
+      <p>A small symbolic execution engine for a 32-bit ISA. MIT licensed, built in the open.</p>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/raxwqx/argent" target="_blank" rel="noopener">Source</a>
+      <a href="https://github.com/raxwqx/argent/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/raxwqx/argent/discussions" target="_blank" rel="noopener">Discussions</a>
+      <a href="https://github.com/raxwqx/argent/blob/master/ARGENT_RELEASE_STANDARD.md" target="_blank" rel="noopener">ARC-1.0</a>
+      <a href="https://github.com/raxwqx/argent/blob/master/LICENSE" target="_blank" rel="noopener">License</a>
+    </div>
+  </div>
 </footer>
 
-<script id="stage-data" type="application/json">[{"name": "ASSEMBLER", "module": "argent/asm.py", "title": "Labels become instruction indices", "blurb": "Labels are collected before any operand is parsed, so a forward jump costs nothing. Every operand is then written into its own byte field; there is no ambiguity to resolve later.", "code": "def assemble(text):\n    \"\"\"Assemble source text into a :class:`Program`.\"\"\"\n    if not isinstance(text, str):\n        raise AssemblyError(\"source must be a string\")\n\n    labels = {}\n    body = []\n\n    for number, raw in enumerate(text.splitlines(), start=1):\n        line = _strip_comment(raw).strip()\n        if not line:\n            continue\n\n        if line.endswith(\":\"):\n            name = line[:-1].strip()\n            if not name:\n                raise AssemblyError(f\"line {number}: empty label name\")\n            if name in labels:\n                raise AssemblyError(f\"line {number}: duplicate label: {name}\")\n            labels[name] = len(body)\n            continue\n\n        body.append((number, line))\n\n    instructions = [\n        _parse_instruction(number, line, labels) for number, line in body\n    ]\n    return Program(instructions=instructions, labels=labels, source=text)"}, {"name": "INTERPRETER", "module": "argent/machine.py", "title": "One step function, two modes", "blurb": "Concrete words are BitVecVal, symbolic words are BitVec. The same execute_step therefore runs a normal program and a symbolic path; branches are returned undecided so the explorer can own the fork.", "code": "def execute_step(state, program):\n    \"\"\"Execute one instruction.\n\n    Returns an action tuple:\n\n    * ``(\"next\", None)`` - pc advanced\n    * ``(\"jump\", target)`` - unconditional jump (pc already set)\n    * ``(\"branch\", condition, target)`` - conditional jump not yet decided\n    * ``(\"halt\", code)`` - program stopped with an exit code\n    \"\"\"\n    if not 0 <= state.pc < len(program.instructions):\n        return (\"halt\", 0)\n\n    instr = program.instructions[state.pc]\n    op = instr.op\n    regs = state.regs\n    state.steps += 1\n\n    if op == \"nop\":\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"halt\":\n        return (\"halt\", 0)\n\n    if op == \"movi\":\n        regs[instr.a] = word(instr.imm)\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"mov\":\n        regs[instr.a] = regs[instr.b]\n        state.pc += 1\n        return (\"next\", None)\n\n    if op in (\"add\", \"sub\", \"mul\"):\n        left, right = regs[instr.b], regs[instr.c]\n        result = {\n            \"add\": left + right,\n            \"sub\": left - right,\n            \"mul\": left * right,\n        }[op]\n        regs[instr.a] = z3.simplify(result)\n        state.pc += 1\n        return (\"next\", None)\n\n    if op in (\"xor\", \"and\", \"or\"):\n        left, right = regs[instr.b], regs[instr.c]\n        result = {\n            \"xor\": left ^ right,\n            \"and\": left & right,\n            \"or\": left | right,\n        }[op]\n        regs[instr.a] = z3.simplify(result)\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"shl\":\n        regs[instr.a] = z3.simplify(regs[instr.b] << instr.imm)\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"shr\":\n        regs[instr.a] = z3.simplify(z3.LShR(regs[instr.b], instr.imm))\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"load\":\n        address = z3.simplify(regs[instr.b] + word(instr.imm))\n        regs[instr.a] = state.read_word(address)\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"loadb\":\n        address = z3.simplify(regs[instr.b] + word(instr.imm))\n        regs[instr.a] = state.read_byte(address)\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"store\":\n        address = z3.simplify(regs[instr.b] + word(instr.imm))\n        state.write_word(address, regs[instr.a])\n        state.pc += 1\n        return (\"next\", None)\n\n    if op == \"cmp\":\n        state.zf = z3.simplify(regs[instr.a] == regs[instr.b])\n        state.sf = z3.simplify(regs[instr.a] < regs[instr.b])\n        state.pc += 1\n        return (\"next\", None)\n\n    if op in (\"je\", \"jne\", \"jl\"):\n        if state.zf is None:\n            raise Unsupported(f\"{op} without a preceding cmp\")\n\n        if op == \"je\":\n            condition = state.zf\n        elif op == \"jne\":\n            condition = z3.Not(state.zf)\n        else:\n            condition = state.sf\n\n        state.pc += 1\n        return (\"branch\", z3.simplify(condition), instr.imm)\n\n    if op == \"jmp\":\n        state.pc = instr.imm\n        return (\"jump\", instr.imm)\n\n    if op == \"syscall\":\n        if instr.imm == 1:\n            code = regs[0]\n            return (\"halt\", code.as_long() if z3.is_bv_value(code) else 1)\n        state.pc += 1\n        return (\"next\", None)\n\n    raise Unsupported(f\"unknown instruction: {op}\")"}, {"name": "EXPLORER", "module": "argent/engine.py", "title": "Depth-first, pruned before queueing", "blurb": "At a symbolic branch the guard is simplified: known true or false continues in place, anything else forks. Each child is checked with z3 before it enters the stack, and every candidate is replayed concretely before it is reported.", "code": "def run(self):\n    \"\"\"Explore until the goal is reached or the limits are hit.\"\"\"\n    started = time.perf_counter()\n\n    root = State()\n    self.names = root.map_input(self.input_size, self.input_base)\n\n    stack = [root]\n    stats = {\"paths\": 0, \"forks\": 0, \"pruned\": 0, \"steps\": 0, \"solver_calls\": 0}\n    reason = \"target not reached\"\n\n    while stack:\n        if self.deadline is not None and time.perf_counter() > self.deadline:\n            reason = \"time budget exhausted\"\n            break\n\n        state = stack.pop()\n        stats[\"paths\"] += 1\n\n        if stats[\"paths\"] > self.max_paths:\n            reason = \"path budget exhausted\"\n            break\n\n        outcome = self._advance(state)\n        stats[\"steps\"] += state.steps\n\n        kind = outcome[0]\n\n        if kind == \"solved\":\n            status, solver = check(state.constraints, self.solver_timeout_ms)\n            stats[\"solver_calls\"] += 1\n            if status != SAT:\n                continue\n\n            candidate = model_bytes(solver, self.names)\n            ok = verify(\n                self.program,\n                candidate,\n                target=self.target,\n                avoid=self.avoid,\n                input_base=self.input_base,\n                max_steps=self.max_steps,\n            )\n            if not ok:\n                reason = \"model failed concrete replay\"\n                continue\n\n            return Result(\n                solved=True,\n                input=candidate,\n                verified=True,\n                elapsed=time.perf_counter() - started,\n                reason=\"goal reached\",\n                **stats,\n            )\n\n        if kind == \"dead\":\n            continue\n\n        if kind == \"budget\":\n            reason = outcome[1]\n            break\n\n        _, condition, target = outcome\n        simplified = z3.simplify(condition)\n\n        if z3.is_true(simplified):\n            state.pc = target\n            stack.append(state)\n            continue\n\n        if z3.is_false(simplified):\n            stack.append(state)\n            continue\n\n        stats[\"forks\"] += 1\n        for taken in (True, False):\n            child = state.fork()\n            if taken:\n                child.pc = target\n                child.constraints.append(simplified)\n            else:\n                child.constraints.append(z3.Not(simplified))\n\n            status, _ = check(child.constraints, self.solver_timeout_ms)\n            stats[\"solver_calls\"] += 1\n            if status == SAT:\n                stack.append(child)\n            elif status == UNSAT:\n                stats[\"pruned\"] += 1\n\n    return Result(\n        solved=False,\n        elapsed=time.perf_counter() - started,\n        reason=reason,\n        **stats,\n    )"}, {"name": "SOLVER", "module": "argent/solver.py", "title": "A thin bridge to z3", "blurb": "No incremental solver, no cached context: a fresh Solver per check, a timeout in milliseconds, and model bytes read back in declaration order. Small enough to audit in a minute.", "code": "def check(constraints, timeout_ms=5000):\n    \"\"\"Solve a constraint set; returns ``(status, solver)``.\n\n    ``status`` is the z3 sentinel ``sat``, ``unsat`` or ``unknown``.\n    \"\"\"\n    solver = z3.Solver()\n    if timeout_ms:\n        solver.set(\"timeout\", timeout_ms)\n    solver.add(*constraints)\n    return solver.check(), solver\n\n\ndef model_bytes(solver, names):\n    \"\"\"Read named 8-bit symbols out of a model, in declaration order.\"\"\"\n    model = solver.model()\n    values = bytearray()\n    for name in names:\n        expr = z3.BitVec(name, 8)\n        value = model.eval(expr, model_completion=True).as_long()\n        values.append(value & 0xFF)\n    return bytes(values)"}, {"name": "REPLAY", "module": "argent/engine.py", "title": "The part that makes it honest", "blurb": "A model is not an answer. The candidate is executed concretely, the trace must contain the goal index, and no avoided index may appear. If this fails, the result is unsolved.", "code": "def verify(program, data, target=None, avoid=(), input_base=INPUT_BASE,\n           max_steps=200_000):\n    \"\"\"Replay ``data`` concretely and confirm the goal is met.\"\"\"\n    trace = run_concrete(program, data, input_base=input_base, max_steps=max_steps)\n    if not trace[\"halted\"]:\n        return False\n    if target is None:\n        return bool(trace[\"code\"])\n    if any(pc in set(avoid) for pc in trace[\"visited\"]):\n        return False\n    return target in trace[\"visited\"]"}]</script>
 <script>
-  const stages = JSON.parse(document.getElementById("stage-data").textContent);
-  const rail = document.getElementById("rail");
-  const path = document.getElementById("path");
-  const lines = document.getElementById("lines");
-  const title = document.getElementById("title");
-  const blurb = document.getElementById("blurb");
-  const code = document.getElementById("code");
+(() => {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const KEYWORDS = new Set([
-    "def", "class", "return", "if", "elif", "else", "for", "while", "in",
-    "not", "and", "or", "None", "True", "False", "raise", "import", "from",
-    "yield", "continue", "break", "try", "except", "with", "as", "lambda",
-    "is", "pass", "global", "nonlocal", "assert", "del"
-  ]);
-
-  const escape = (text) => text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-
-  // Small, dependency-free highlighter. Comments and strings first, then
-  // keywords and numbers, so a word inside a string is never recoloured.
-  function highlight(source) {
-    const pattern = /(#[^\n]*)|(\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|"[^"\n]*"|'[^'\n]*')|\b([A-Za-z_]\w*)\b|\b(\d+)\b/g;
-    let out = "";
-    let last = 0;
-    let match;
-
-    while ((match = pattern.exec(source)) !== null) {
-      out += escape(source.slice(last, match.index));
-      const [text, comment, string, word, number] = match;
-
-      if (comment) {
-        out += '<span class="tok-com">' + escape(text) + "</span>";
-      } else if (string) {
-        out += '<span class="tok-str">' + escape(text) + "</span>";
-      } else if (word) {
-        const before = source.slice(Math.max(0, match.index - 4), match.index);
-        if (KEYWORDS.has(word)) {
-          const cls = before === "def " || before === "class " ? "tok-def" : "tok-key";
-          out += '<span class="' + cls + '">' + word + "</span>";
-        } else {
-          out += word;
-        }
-      } else if (number) {
-        out += '<span class="tok-num">' + number + "</span>";
+  /* copy buttons */
+  document.querySelectorAll(".copy").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const el = document.querySelector(btn.dataset.copy);
+      if (!el) return;
+      const text = el.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
       }
+      const old = btn.textContent;
+      btn.textContent = "copied";
+      btn.classList.add("done");
+      setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 1600);
+    });
+  });
 
-      last = match.index + text.length;
+  /* pipeline tabs */
+  const tabs = [...document.querySelectorAll(".tab")];
+  const meta = {
+    "p-asm": ["corpus/eq-00.sasm", "source", "One ISA, one interpreter. The same state machine runs both symbolic exploration and the final concrete replay — that is what makes the proof meaningful."],
+    "p-exp": ["argent/engine.py", "explore", "At a data-dependent branch the guard is simplified. If it is neither concretely true nor false, the state forks and both sides are queued."],
+    "p-pru": ["argent/engine.py", "prune", "Each child is checked with z3 before it costs another instruction. UNSAT means the path never existed, so it is dropped."],
+    "p-mod": ["argent/solver.py", "model", "The bridge is deliberately thin: no wrapper around a wrapper. z3 is called directly and the model is read as bytes."],
+    "p-rep": ["argent/engine.py", "replay", "A model that fails replay is discarded, not reported. The CLI only prints verified when the concrete run reached the goal."]
+  };
+
+  const select = (id) => {
+    tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.panel === id)));
+    document.querySelectorAll(".code-body").forEach((p) => { p.hidden = p.id !== id; });
+    const m = meta[id];
+    if (m) {
+      document.getElementById("file-name").textContent = m[0];
+      document.getElementById("file-lang").textContent = m[1];
+      document.getElementById("code-note").textContent = m[2];
     }
+  };
 
-    return out + escape(source.slice(last));
-  }
-
-  const buttons = stages.map((stage, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "stage";
-    button.setAttribute("role", "tab");
-    button.setAttribute("aria-selected", "false");
-    button.setAttribute("aria-controls", "code");
-    button.innerHTML =
-      '<div class="row"><span class="num">' + String(index + 1).padStart(2, "0") +
-      '</span><span class="label">' + stage.name + "</span></div>" +
-      '<div class="file">' + stage.module + "</div>";
-    button.addEventListener("click", () => select(index));
-    button.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-        event.preventDefault();
-        const next = (index + 1) % stages.length;
-        select(next);
-        buttons[next].focus();
-      } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-        event.preventDefault();
-        const next = (index - 1 + stages.length) % stages.length;
-        select(next);
-        buttons[next].focus();
-      }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => select(tab.dataset.panel));
+    tab.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const dir = (e.key === "ArrowDown" || e.key === "ArrowRight") ? 1 : -1;
+      const next = tabs[(i + dir + tabs.length) % tabs.length];
+      next.focus();
+      select(next.dataset.panel);
     });
-    rail.appendChild(button);
-    return button;
   });
 
-  function select(index) {
-    const stage = stages[index];
-    buttons.forEach((button, i) => {
-      button.setAttribute("aria-selected", i === index ? "true" : "false");
-    });
-    path.textContent = stage.module;
-    lines.textContent = stage.code.split("\n").length + " lines";
-    title.textContent = stage.title;
-    blurb.textContent = stage.blurb;
-    code.innerHTML = highlight(stage.code);
-    history.replaceState(null, "", "#" + stage.name.toLowerCase());
+  /* reveal */
+  const reveals = document.querySelectorAll(".reveal");
+  if (reduce || !("IntersectionObserver" in window)) {
+    reveals.forEach((r) => r.classList.add("in"));
+  } else {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        en.target.classList.add("in");
+        io.unobserve(en.target);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    reveals.forEach((r) => io.observe(r));
   }
 
-  const wanted = stages.findIndex(
-    (stage) => stage.name.toLowerCase() === location.hash.slice(1).toLowerCase()
-  );
-  select(wanted === -1 ? 0 : wanted);
-
-  window.addEventListener("hashchange", () => {
-    const index = stages.findIndex(
-      (stage) => stage.name.toLowerCase() === location.hash.slice(1).toLowerCase()
-    );
-    if (index !== -1) select(index);
+  /* bench bars */
+  const bench = document.querySelector(".bench");
+  const fill = () => document.querySelectorAll(".bar").forEach((b) => {
+    b.style.width = b.dataset.w;
   });
+  if (reduce || !("IntersectionObserver" in window)) fill();
+  else {
+    const bo = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { fill(); bo.disconnect(); }
+    }, { threshold: 0.25 });
+    if (bench) bo.observe(bench);
+  }
+
+  /* progress + active nav */
+  const progress = document.getElementById("progress");
+  const links = [...document.querySelectorAll(".nav-links a")];
+  const sections = links.map((a) => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+
+  const onScroll = () => {
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    progress.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+
+    let current = "";
+    const y = h.scrollTop + 140;
+    sections.forEach((s) => { if (s.offsetTop <= y) current = "#" + s.id; });
+    links.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === current));
+  };
+
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { onScroll(); ticking = false; });
+  }, { passive: true });
+  onScroll();
+})();
 </script>
 </body>
 </html>
