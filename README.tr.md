@@ -47,7 +47,7 @@ denetlenebilmesi.
 
 <div align="center"><sub>Aşamalar yürütme sırasına göre yanar. Alttaki kural, sonucu güvenilir yapan kısımdır.</sub></div>
 
-<div align="center"><sub><a href="https://raxwqx.github.io/argent/">siteyi aç</a> &#183; boru hattı, komutlar, ölçüm</sub></div>
+<div align="center"><sub><a href="https://raxwqx.github.io/argent/">siteyi aç</a> &#183; boru hattı, komutlar, ölçüm &#183; EN / TR</sub></div>
 
 ---
 
