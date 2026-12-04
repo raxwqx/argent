@@ -47,7 +47,7 @@ Argent — символьный исполнитель, написанный с 
 
 <div align="center"><sub>Этапы подсвечиваются в порядке исполнения. Правило внизу — то, что делает результат достоверным.</sub></div>
 
-<div align="center"><sub><a href="https://raxwqx.github.io/argent/">открыть сайт</a> &#183; конвейер, команды, бенчмарк &#183; EN / TR</sub></div>
+<div align="center"><sub><a href="https://raxwqx.github.io/argent/">открыть сайт</a> &#183; конвейер, команды, бенчмарк &#183; EN / TR / RU</sub></div>
 
 ---
 

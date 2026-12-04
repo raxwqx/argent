@@ -956,6 +956,245 @@
   .copy.done { color: var(--ok); border-color: rgba(142, 214, 182, 0.4); }
 
 
+  /* ---------- cursor light ---------- */
+
+  .cursor-glow {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 620px;
+    height: 620px;
+    margin: -310px 0 0 -310px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 45;
+    opacity: 0;
+    background: radial-gradient(circle,
+      rgba(226, 232, 240, 0.10) 0%,
+      rgba(226, 232, 240, 0.042) 38%,
+      transparent 68%);
+    mix-blend-mode: screen;
+    transition: opacity 0.5s ease;
+    will-change: transform;
+  }
+
+  /* ---------- play / lamp ---------- */
+
+  .play-stage {
+    position: relative;
+    border: 1px solid var(--edge);
+    border-radius: var(--r);
+    padding: clamp(18px, 3vw, 34px) clamp(16px, 3vw, 30px) clamp(22px, 3vw, 30px);
+    background:
+      radial-gradient(70% 55% at 50% 0%, rgba(255, 227, 189, 0.055), transparent 62%),
+      linear-gradient(180deg, #0e0f11, #09090a 70%);
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .play-stage::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.10) 30%, rgba(255, 255, 255, 0.10) 70%, transparent);
+  }
+
+  .play-hint {
+    position: absolute;
+    top: clamp(14px, 2.4vw, 22px);
+    right: clamp(14px, 2.4vw, 22px);
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--faint);
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+    padding: 6px 11px;
+    background: rgba(10, 10, 11, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .play-hint .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #ffd9a3;
+    box-shadow: 0 0 9px rgba(255, 217, 163, 0.9);
+    animation: hintPulse 2.6s ease-in-out infinite;
+  }
+
+  @keyframes hintPulse { 50% { opacity: 0.35; } }
+
+  .lamp {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: clamp(228px, 32vw, 400px);
+    transform: translateX(-50%);
+    z-index: 4;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .beam-path { opacity: 0.55; filter: blur(9px); }
+
+  .bulb-halo { animation: bulbPulse 6s ease-in-out infinite; }
+
+  @keyframes bulbPulse { 50% { opacity: 0.5; } }
+
+  .play-term {
+    position: relative;
+    z-index: 5;
+    width: min(640px, 100%);
+    margin: clamp(150px, 17vw, 210px) auto 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 13px;
+    background: linear-gradient(180deg, #141416, #0b0b0c);
+    box-shadow:
+      0 40px 100px -44px rgba(0, 0, 0, 0.95),
+      0 0 80px -20px rgba(255, 227, 189, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+  }
+
+  .crt-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--edge);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--faint);
+    background: rgba(255, 255, 255, 0.012);
+  }
+
+  .crt-bar i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #2c2c30;
+  }
+
+  .crt-bar i:nth-child(1) { background: #43322f; }
+  .crt-bar i:nth-child(2) { background: #3f3a2c; }
+  .crt-bar i:nth-child(3) { background: #2b3b33; }
+
+  .crt-bar .lbl {
+    margin-left: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+  }
+
+  .crt-bar .live {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: rgba(255, 227, 189, 0.55);
+  }
+
+  .crt-bar .live::before {
+    content: "";
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #ffd9a3;
+    box-shadow: 0 0 8px rgba(255, 217, 163, 0.9);
+    animation: hintPulse 2.6s ease-in-out infinite;
+  }
+
+  .crt-screen {
+    position: relative;
+    padding: clamp(16px, 2.4vw, 22px);
+    background:
+      radial-gradient(120% 100% at 50% 0%, rgba(255, 227, 189, 0.03), transparent 60%),
+      #08080a;
+  }
+
+  .crt-body {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: clamp(11px, 1.1vw, 12.5px);
+    line-height: 1.95;
+    color: var(--fg);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .crt-body .cl {
+    display: block;
+    opacity: 0.34;
+    transition: opacity 0.18s linear, text-shadow 0.18s linear;
+  }
+
+  .crt-body .p { color: var(--faint); }
+  .crt-body .c { color: var(--bright); }
+  .crt-body .k { color: var(--faint); }
+  .crt-body .v { color: #ffefd6; }
+  .crt-body .g { color: var(--ok); }
+
+  .crt-body .caret {
+    display: inline-block;
+    width: 7px;
+    height: 13px;
+    margin-left: 2px;
+    background: #ffd9a3;
+    vertical-align: -2px;
+    animation: blink 1.15s steps(1) infinite;
+  }
+
+  .crt-spot {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(260px circle at var(--sx, 50%) var(--sy, 32%),
+      rgba(255, 231, 198, 0.22),
+      rgba(255, 231, 198, 0.07) 42%,
+      transparent 72%);
+    mix-blend-mode: screen;
+    transition: opacity 0.35s ease;
+  }
+
+  .crt-screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.38) 100%);
+    opacity: 0.55;
+  }
+
+  .play-note {
+    position: relative;
+    z-index: 5;
+    margin: 16px 0 0;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--faint);
+  }
+
+  .play-note b { color: var(--dim); font-weight: 400; }
+
   /* ---------- language ---------- */
 
   .lang {
@@ -991,8 +1230,9 @@
   /* ---------- responsive ---------- */
 
 
-  @media (max-width: 900px) {
+  @media (max-width: 1000px) {
     .nav-links { display: none; }
+    .lang { margin-left: auto; }
   }
 
   @media (max-width: 960px) {
@@ -1026,6 +1266,11 @@
     .install .p { padding-top: 5px; }
     .install .copy { margin-top: 1px; }
     .term-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+    .lamp { width: 224px; }
+    .play-term { margin-top: 132px; }
+    .play-hint { display: none; }
+    .crt-body { font-size: 10.5px; line-height: 1.85; }
+    .crt-body .caret { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1035,6 +1280,7 @@
       transition-duration: 0.001ms !important;
     }
     .reveal { opacity: 1; transform: none; }
+    .cursor-glow { display: none; }
   }
 </style>
 </head>
@@ -1042,6 +1288,7 @@
 
 <div class="bg-grid" aria-hidden="true"></div>
 <div class="glow" aria-hidden="true"></div>
+<div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
 <div class="progress" id="progress" aria-hidden="true"></div>
 
 <header class="nav">
@@ -1060,11 +1307,13 @@
       <a href="#bench"><span data-i18n="nav.bench">Bench</span></a>
       <a href="#limits"><span data-i18n="nav.limits">Limits</span></a>
       <a href="#release"><span data-i18n="nav.release">Release</span></a>
+      <a href="#play"><span data-i18n="nav.play">Play</span></a>
     </nav>
 
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" class="on" aria-pressed="true">EN</button>
       <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
     </div>
 
     <a class="btn" href="https://github.com/raxwqx/argent" target="_blank" rel="noopener">
@@ -1453,6 +1702,77 @@ wrote 8 program(s)</pre>
     </div>
   </section>
 
+  <!-- PLAY -->
+  <section id="play">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-num" data-i18n="play.num">07 / PLAY</span>
+        <h2 data-i18n-html="play.h2">A lamp on the desk.<br>Move the light.</h2>
+      </div>
+      <p class="sec-sub reveal" style="margin:-22px 0 34px;" data-i18n="play.sub">
+        Sweep the cursor across the screen: the lamp leans after it, and every command
+        that falls inside the beam lights up.
+      </p>
+
+      <div class="play-stage reveal" id="play-stage">
+        <span class="play-hint"><span class="dot"></span><span data-i18n="play.hint">move the pointer</span></span>
+
+        <svg class="lamp" viewBox="0 0 420 260" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="lamp-steel" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#3a3c41"/>
+              <stop offset="0.45" stop-color="#5b5e64"/>
+              <stop offset="0.72" stop-color="#2a2b2f"/>
+              <stop offset="1" stop-color="#494c52"/>
+            </linearGradient>
+            <linearGradient id="lamp-beam" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffe3bd" stop-opacity="0.26"/>
+              <stop offset="0.45" stop-color="#ffe3bd" stop-opacity="0.10"/>
+              <stop offset="1" stop-color="#ffe3bd" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="lamp-bulb" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stop-color="#fff8ec"/>
+              <stop offset="0.55" stop-color="#ffd9a3"/>
+              <stop offset="1" stop-color="#e0a866"/>
+            </radialGradient>
+          </defs>
+
+          <g id="lamp-swing">
+            <path class="beam-path" d="M138 132 L282 132 L400 860 L20 860 Z" fill="url(#lamp-beam)"/>
+
+            <path d="M210 0 V 84" stroke="#33353a" stroke-width="2"/>
+            <circle cx="210" cy="3" r="6" fill="#2a2b2f" stroke="rgba(255,255,255,.14)"/>
+            <circle cx="210" cy="3" r="2" fill="#6a6d73"/>
+
+            <path d="M162 84 H258 L282 132 H138 Z" fill="url(#lamp-steel)" stroke="rgba(255,255,255,.16)" stroke-width="1"/>
+            <path d="M162 84 H258 L266 104 H154 Z" fill="rgba(255,255,255,.05)"/>
+            <path d="M176 90 L166 126" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+
+            <ellipse cx="210" cy="132" rx="72" ry="8" fill="#0a0a0b"/>
+            <ellipse class="bulb-halo" cx="210" cy="132" rx="52" ry="15" fill="#ffd9a3" opacity="0.22"/>
+            <ellipse cx="210" cy="131" rx="15" ry="6.5" fill="url(#lamp-bulb)"/>
+
+            <circle cx="210" cy="84" r="4.5" fill="#4a4d53" stroke="rgba(255,255,255,.18)"/>
+          </g>
+        </svg>
+
+        <div class="play-term" id="play-term">
+          <div class="crt-bar">
+            <i></i><i></i><i></i>
+            <span class="lbl" data-i18n="play.screen">light test</span>
+            <span class="live" data-i18n="play.live">live</span>
+          </div>
+          <div class="crt-screen">
+            <pre class="crt-body" id="crt-body"><span class="cl"><span class="p">$</span> <span class="c">argent solve corpus/eq-00.sasm -n 1</span></span><span class="cl"><span class="k">status</span>    <span class="g">sat</span></span><span class="cl"><span class="k">input</span>     <span class="v">6f</span></span><span class="cl"><span class="k">verified</span>  <span class="v">yes, concrete replay reached the goal</span></span><span class="cl"> </span><span class="cl"><span class="p">$</span> <span class="c">argent disasm corpus/eq-00.sasm</span></span><span class="cl"><span class="k">0000</span>  movi  r1, 0x1000</span><span class="cl"><span class="k">0001</span>  loadb r2, r1, 0</span><span class="cl"> </span><span class="cl"><span class="p">$</span> <span class="c">argent bench</span></span><span class="cl"><span class="g">54 / 58 solved · 54 / 54 verified · 0 wrong</span><span class="caret"></span></span></pre>
+            <div class="crt-spot" id="crt-spot" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <p class="play-note" data-i18n-html="play.note"><b>Only light.</b> No new claims.</p>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <footer>
@@ -1489,6 +1809,7 @@ wrote 8 program(s)</pre>
     "nav.bench": "Ölçüm",
     "nav.limits": "Sınırlar",
     "nav.release": "Sürüm",
+    "nav.play": "Eğlence",
 
     "hero.h1": 'Girdiyi bul.<br><span class="thin">Sonra</span> <em>kanıtla.</em>',
     "hero.lede": 'Küçük bir 32-bit ISA için sıfırdan yazılmış bir <b>sembolik yürütücü</b>. Programı sembolik olarak gezer, imkânsız yolları z3 ile keser, bir model çıkarır — ve o modeli bildirmeden önce gerçekten çalıştırır.',
@@ -1579,11 +1900,131 @@ wrote 8 program(s)</pre>
     "rel.license": "lisans",
     "rel.deps": "bağımlılıklar",
 
+    "play.num": "07 / EĞLENCE",
+    "play.h2": "Masada bir lamba.<br>Işığı gezdir.",
+    "play.sub": "İmleci ekranın üzerinde gezdir: lamba peşinden eğilir, ışığın içine düşen her komut parlar.",
+    "play.hint": "imleci gezdir",
+    "play.screen": "ışık testi",
+    "play.live": "canlı",
+    "play.note": "<b>Sadece ışık.</b> Yeni bir iddia yok.",
+
     "foot.p": "Küçük bir 32-bit ISA için sembolik yürütme motoru. MIT lisanslı, açıkta geliştirildi.",
     "foot.source": "Kaynak",
     "foot.releases": "Sürümler",
     "foot.discussions": "Tartışmalar",
     "foot.license": "Lisans"
+  };
+
+  const RU = {
+    "nav.pipeline": "Конвейер",
+    "nav.commands": "Команды",
+    "nav.bench": "Бенчмарк",
+    "nav.limits": "Границы",
+    "nav.release": "Релиз",
+    "nav.play": "Игра",
+
+    "hero.h1": 'Найди вход.<br><span class="thin">Затем</span> <em>докажи.</em>',
+    "hero.lede": 'Написанный с нуля <b>символический исполнитель</b> для небольшого 32-битного ISA. Он проходит программу символически, отсекает невыполнимые пути через z3, извлекает модель — и запускает её по-настоящему, прежде чем о чём-то сообщить.',
+    "hero.copy": "копировать",
+    "hero.copied": "скопировано",
+    "hero.cta1": "Читать исходники",
+    "hero.cta2": "релиз v0.1.0",
+    "hero.termfoot": "каждый найденный вход был воспроизведён",
+    "hero.stat1v": "1 566",
+    "hero.stat1": "строк ядра",
+    "hero.stat2": "теста",
+    "hero.stat3": "программ",
+    "hero.stat4": "проверено",
+
+    "rule.num": "01 / ПРАВИЛО",
+    "rule.h2": "Модель — не ответ.<br>Ответ — воспроизведение.",
+    "rule.s1n": "ШАГ 01",
+    "rule.s1t": "символический проход",
+    "rule.s1d": "ветвление на зависящих от данных переходах",
+    "rule.s2n": "ШАГ 02",
+    "rule.s2t": "модель z3",
+    "rule.s2d": "один кандидат на вход",
+    "rule.s3n": "ШАГ 03",
+    "rule.s3t": "конкретное воспроизведение",
+    "rule.s3d": "тот же интерпретатор, те же байты",
+    "rule.sub": 'Если воспроизведение не достигает цели, результат отбрасывается, и поиск продолжается. Поэтому CLI пишет <b>verified</b> рядом со входом, и поэтому <b>модели нет</b> — тоже допустимый ответ.',
+
+    "pipe.num": "02 / КОНВЕЙЕР",
+    "pipe.h2": "Пять этапов, без обёрток.",
+    "pipe.sub": "z3 вызывается напрямую. Каждый этап — файл, который можно открыть, прочитать и изменить.",
+    "tab.asm": "ассемблировать",
+    "tab.asm.sub": ".sasm → список инструкций",
+    "tab.exp": "исследовать",
+    "tab.exp.sub": "ветвление на символьных переходах",
+    "tab.pru": "отсекать",
+    "tab.pru.sub": "отбрасывать невыполнимые пути сразу",
+    "tab.mod": "модель",
+    "tab.mod.sub": "извлечь байты из z3",
+    "tab.rep": "воспроизвести",
+    "tab.rep.sub": "доказать или отбросить",
+
+    "cmd.num": "03 / КОМАНДЫ",
+    "cmd.h2": "Пять глаголов. Это весь интерфейс.",
+    "cmd.solve": "Находит вход, ведущий к цели, и воспроизводит его.",
+    "cmd.run": "Выполняет программу с конкретным входом и показывает трассу.",
+    "cmd.disasm": "Выводит инструкции с адресами и сырыми байтами.",
+    "cmd.corpus": "Записывает детерминированный корпус программ с заданным seed.",
+    "cmd.bench": "Решает корпус, сообщает время и число путей.",
+    "cmd.json": "Каждая команда говорит на JSON для автоматизации.",
+
+    "bench.num": "04 / БЕНЧМАРК",
+    "bench.h2": "Честная таблица.",
+    "bench.sub": 'Восемь семейств, 58 программ, один seed. Четыре программы <b>невозможны по построению</b> — правильный ответ там «модели нет».',
+    "bench.top": "бенчмарк корпуса",
+    "bench.note": "один прогон · время зависит от машины",
+    "bench.th.family": "семейство",
+    "bench.th.solved": "решено",
+    "bench.th.verified": "проверено",
+    "bench.th.mean": "сред. мс",
+    "bench.th.rel": "относительно",
+    "bench.total": "всего",
+    "bench.f1": "решено",
+    "bench.f2": "проверено воспроизведением",
+    "bench.f3": "290 вызовов решателя",
+    "bench.f4": "0 неверных ответов",
+
+    "lim.num": "05 / ГРАНИЦЫ",
+    "lim.h2": "Чем он не является.",
+    "lim.sub": "Записано намеренно. Инструменту, скрывающему свои края, нельзя доверять в центре.",
+    "lim.t1": "не замена",
+    "lim.h31": "Angr остаётся королём.",
+    "lim.p1": "Argent не загружает настоящие бинарники и не соперничает с промышленным символьным исполнением. Это читаемая версия той же идеи.",
+    "lim.t2": "охват",
+    "lim.h32": "Один ISA, один файл, без загрузчика.",
+    "lim.p2": "Программы — текстовый ассемблер для небольшого 32-битного набора инструкций. Символьные адреса, бинарный загрузчик и слияние путей — будущая работа, а не возможности.",
+    "lim.t3": "честные числа",
+    "lim.h33": "Ноль пользователей, ноль дохода.",
+    "lim.p3": "Репозиторию несколько дней, его ведёт один человек. Бенчмарк измеряет корпус, а не рынок.",
+
+    "rel.num": "06 / РЕЛИЗ",
+    "rel.h2": "Идентичность версии, а не только SemVer.",
+    "rel.id": "КЛАССИФИКАЦИЯ РЕЛИЗОВ ARGENT · ARC-1.0",
+    "rel.p": "Релизы несут букву семейства и номер релиза поверх семантической версии. A-01 — первый атлас: весь конвейер, достаточно маленький, чтобы проверить его за один вечер.",
+    "rel.btn1": "Заметки о релизе",
+    "rel.btn2": "Читать ARC-1.0",
+    "rel.tag": "тег",
+    "rel.identity": "идентичность",
+    "rel.license": "лицензия",
+    "rel.deps": "зависимости",
+
+    "play.num": "07 / ИГРА",
+    "play.h2": "Лампа на столе.<br>Двигай свет.",
+    "play.sub": "Проведи курсором по экрану: лампа наклоняется следом, и каждая команда, попавшая в луч, загорается.",
+    "play.hint": "двигай курсор",
+    "play.screen": "тест света",
+    "play.live": "активно",
+    "play.note": "<b>Только свет.</b> Никаких новых заявлений.",
+
+    "foot.p": "Небольшой движок символьного исполнения для 32-битного ISA. Лицензия MIT, разработка открыта.",
+    "foot.source": "Исходники",
+    "foot.releases": "Релизы",
+    "foot.discussions": "Обсуждения",
+    "foot.license": "Лицензия"
   };
 
   const META = {
@@ -1600,13 +2041,23 @@ wrote 8 program(s)</pre>
       "p-pru": ["argent/engine.py", "budama", "Her çocuk daha fazla komut harcamadan önce z3 ile kontrol edilir. UNSAT, o yolun hiç var olmadığı anlamına gelir; atılır."],
       "p-mod": ["argent/solver.py", "model", "Köprü bilerek ince: sarmalayıcının sarmalayıcısı yok. z3 doğrudan çağrılır, model bayt olarak okunur."],
       "p-rep": ["argent/engine.py", "replay", "Replay'de başarısız olan model bildirilmez, atılır. CLI yalnızca somut koşu hedefe ulaştığında verified yazar."]
+    },
+    ru: {
+      "p-asm": ["corpus/eq-00.sasm", "исходник", "<b>Один ISA, один интерпретатор.</b> Одна и та же машина состояний выполняет и символьное исследование, и финальное конкретное воспроизведение — именно поэтому доказательство имеет смысл."],
+      "p-exp": ["argent/engine.py", "исследование", "На зависящем от данных переходе условие упрощается. Если оно не истинно и не ложно конкретно, состояние ветвится, и обе стороны ставятся в очередь."],
+      "p-pru": ["argent/engine.py", "отсечение", "Каждый потомок проверяется через z3, прежде чем потратить ещё одну инструкцию. UNSAT означает, что пути не существовало, и он отбрасывается."],
+      "p-mod": ["argent/solver.py", "модель", "Мост намеренно тонкий: никакой обёртки над обёрткой. z3 вызывается напрямую, модель читается как байты."],
+      "p-rep": ["argent/engine.py", "воспроизведение", "Модель, не прошедшая воспроизведение, отбрасывается, а не показывается. CLI пишет verified, только если конкретный прогон достиг цели."]
     }
   };
 
   const TITLES = {
     en: ["Argent — find the input, then prove it", "A from-scratch symbolic executor for a 32-bit ISA. z3-backed path exploration, infeasible-path pruning, and concrete replay for every solution."],
-    tr: ["Argent — girdiyi bul, sonra kanıtla", "Küçük bir 32-bit ISA için sıfırdan yazılmış sembolik yürütücü. z3 destekli yol keşfi, imkânsız yol budama ve her çözüm için somut replay doğrulaması."]
+    tr: ["Argent — girdiyi bul, sonra kanıtla", "Küçük bir 32-bit ISA için sıfırdan yazılmış sembolik yürütücü. z3 destekli yol keşfi, imkânsız yol budama ve her çözüm için somut replay doğrulaması."],
+    ru: ["Argent — найди вход, затем докажи", "Символический исполнитель, написанный с нуля для 32-bit ISA. Исследование путей на базе z3, отсечение невыполнимых путей и конкретное воспроизведение для каждого решения."]
   };
+
+  const DICT = { tr: TR, ru: RU };
 
   const originals = new Map();
   document.querySelectorAll("[data-i18n], [data-i18n-html]").forEach((el) => {
@@ -1615,9 +2066,11 @@ wrote 8 program(s)</pre>
 
   const params = new URLSearchParams(location.search);
   const stored = (() => { try { return localStorage.getItem("argent-lang"); } catch { return null; } })();
-  const initial = ["en", "tr"].includes(params.get("lang")) ? params.get("lang")
-    : ["en", "tr"].includes(stored) ? stored
-    : (navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
+  const LANGS = ["en", "tr", "ru"];
+  const pick = (value) => LANGS.includes(value) ? value : null;
+  const navLang = (navigator.language || "").toLowerCase();
+  const initial = pick(params.get("lang")) || pick(stored)
+    || (navLang.startsWith("tr") ? "tr" : navLang.startsWith("ru") ? "ru" : "en");
 
   let lang = initial;
   let currentPanel = "p-asm";
@@ -1635,10 +2088,12 @@ wrote 8 program(s)</pre>
     const metaDesc = document.querySelector('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute("content", desc);
 
+    const dict = DICT[next];
+
     document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.dataset.i18n;
-      if (next === "tr") {
-        if (TR[key] != null) el.textContent = TR[key];
+      const value = dict ? dict[el.dataset.i18n] : null;
+      if (value != null) {
+        el.textContent = value;
       } else {
         const orig = originals.get(el);
         if (orig != null) el.textContent = orig;
@@ -1646,9 +2101,9 @@ wrote 8 program(s)</pre>
     });
 
     document.querySelectorAll("[data-i18n-html]").forEach((el) => {
-      const key = el.dataset.i18nHtml;
-      if (next === "tr") {
-        if (TR[key] != null) el.innerHTML = TR[key];
+      const value = dict ? dict[el.dataset.i18nHtml] : null;
+      if (value != null) {
+        el.innerHTML = value;
       } else {
         const orig = originals.get(el);
         if (orig != null) el.innerHTML = orig;
@@ -1656,7 +2111,7 @@ wrote 8 program(s)</pre>
     });
 
     if (copyLabel && !copyBtn.classList.contains("done")) {
-      copyLabel.textContent = next === "tr" ? TR["hero.copy"] : "copy";
+      copyLabel.textContent = dict ? dict["hero.copy"] : "copy";
     }
 
     langButtons.forEach((b) => {
@@ -1687,10 +2142,11 @@ wrote 8 program(s)</pre>
         ta.remove();
       }
       copyBtn.classList.add("done");
-      if (copyLabel) copyLabel.textContent = lang === "tr" ? TR["hero.copied"] : "copied";
+      const dict = DICT[lang];
+      if (copyLabel) copyLabel.textContent = dict ? dict["hero.copied"] : "copied";
       setTimeout(() => {
         copyBtn.classList.remove("done");
-        if (copyLabel) copyLabel.textContent = lang === "tr" ? TR["hero.copy"] : "copy";
+        if (copyLabel) copyLabel.textContent = dict ? dict["hero.copy"] : "copy";
       }, 1600);
     });
   }
@@ -1724,6 +2180,107 @@ wrote 8 program(s)</pre>
   });
 
   langButtons.forEach((b) => b.addEventListener("click", () => applyLang(b.dataset.lang)));
+
+  /* ---------- cursor light ---------- */
+
+  const cursorGlow = document.getElementById("cursor-glow");
+
+  if (cursorGlow && !reduce) {
+    let tx = window.innerWidth * 0.5;
+    let ty = window.innerHeight * 0.3;
+    let gx = tx;
+    let gy = ty;
+    let raf = 0;
+    let shown = false;
+
+    const follow = () => {
+      gx += (tx - gx) * 0.16;
+      gy += (ty - gy) * 0.16;
+      cursorGlow.style.transform = "translate3d(" + gx + "px," + gy + "px,0)";
+      if (Math.abs(tx - gx) > 0.4 || Math.abs(ty - gy) > 0.4) {
+        raf = requestAnimationFrame(follow);
+      } else {
+        raf = 0;
+      }
+    };
+
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
+      tx = e.clientX;
+      ty = e.clientY;
+      if (!shown) {
+        shown = true;
+        cursorGlow.style.opacity = "1";
+      }
+      if (!raf) raf = requestAnimationFrame(follow);
+    }, { passive: true });
+
+    window.addEventListener("pointerout", (e) => {
+      if (e.relatedTarget) return;
+      cursorGlow.style.opacity = "0";
+    });
+  }
+
+  /* ---------- desk lamp ---------- */
+
+  const playStage = document.getElementById("play-stage");
+  const playTerm = document.getElementById("play-term");
+  const lampSwing = document.getElementById("lamp-swing");
+  const crtSpot = document.getElementById("crt-spot");
+  const crtLines = [...document.querySelectorAll("#crt-body .cl")];
+
+  if (playStage && playTerm && lampSwing && crtSpot) {
+    let frame = 0;
+    let at = null;
+
+    const light = () => {
+      frame = 0;
+      if (!at) return;
+
+      const stage = playStage.getBoundingClientRect();
+      const term = playTerm.getBoundingClientRect();
+
+      const nx = Math.min(1, Math.max(0, (at.x - stage.left) / stage.width));
+      lampSwing.setAttribute("transform", "rotate(" + ((nx - 0.5) * 22).toFixed(2) + " 210 0)");
+
+      const sx = Math.min(1, Math.max(0, (at.x - term.left) / term.width));
+      const sy = Math.min(1, Math.max(0, (at.y - term.top) / term.height));
+      crtSpot.style.setProperty("--sx", (sx * 100).toFixed(2) + "%");
+      crtSpot.style.setProperty("--sy", (sy * 100).toFixed(2) + "%");
+      crtSpot.style.opacity = "1";
+
+      crtLines.forEach((line) => {
+        const r = line.getBoundingClientRect();
+        const cx = r.left + r.width * 0.5;
+        const cy = r.top + r.height / 2;
+        const d = Math.hypot((at.x - cx) * 0.25, at.y - cy);
+        const g = Math.max(0, 1 - d / 170);
+        const e = Math.pow(g, 0.72);
+        line.style.opacity = (0.34 + 0.66 * e).toFixed(3);
+        line.style.textShadow = e > 0.1
+          ? "0 0 " + (14 * e).toFixed(1) + "px rgba(255, 227, 189, " + (0.5 * e).toFixed(2) + ")"
+          : "none";
+        line.style.filter = e > 0.1 ? "brightness(" + (1 + 0.35 * e).toFixed(2) + ")" : "";
+      });
+    };
+
+    const move = (e) => {
+      at = { x: e.clientX, y: e.clientY };
+      if (!frame) frame = requestAnimationFrame(light);
+    };
+
+    playStage.addEventListener("pointermove", move, { passive: true });
+    playStage.addEventListener("pointerdown", move, { passive: true });
+    playStage.addEventListener("pointerleave", () => {
+      at = null;
+      crtSpot.style.opacity = "0";
+      lampSwing.setAttribute("transform", "rotate(0 210 0)");
+      crtLines.forEach((line) => {
+        line.style.opacity = "";
+        line.style.textShadow = "";
+      });
+    });
+  }
 
   /* ---------- reveal ---------- */
 

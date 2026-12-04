@@ -47,7 +47,7 @@ pipeline — encoder, interpreter, explorer, solver bridge, replay — fits in a
 
 <div align="center"><sub>The stages light up in execution order. The rule at the bottom is the part that makes a result trustworthy.</sub></div>
 
-<div align="center"><sub><a href="https://raxwqx.github.io/argent/">open the site</a> &#183; pipeline, commands, benchmark &#183; EN / TR</sub></div>
+<div align="center"><sub><a href="https://raxwqx.github.io/argent/">open the site</a> &#183; pipeline, commands, benchmark &#183; EN / TR / RU</sub></div>
 
 ---
 
